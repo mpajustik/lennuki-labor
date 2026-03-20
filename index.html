@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Paberlennuki lennu simulatsioon</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121a31;
+      --panel2: #182342;
+      --text: #ecf2ff;
+      --muted: #9eb0d8;
+      --accent: #d9e4ff;
+      --good: #61d095;
+      --warn: #ffca6b;
+      --bad: #ff7f7f;
+      --grid: rgba(255,255,255,0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: Inter, Arial, sans-serif;
+      color: var(--text);
+      background: linear-gradient(180deg, #08101f, #0d1430 55%, #121832);
+    }
+
+    body {
+      min-height: 100vh;
+    }
+
+    .wrap {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+    }
+
+    .panel {
+      height: 100vh;
+      background: rgba(10, 16, 32, 0.96);
+      border-right: 1px solid rgba(255,255,255,0.08);
+      padding: 12px;
+      overflow: auto;
+      scrollbar-width: thin;
+    }
+
+    .panel h1 {
+      margin: 0 0 8px;
+      font-size: 1.2rem;
+      line-height: 1.15;
+    }
+
+    .panel p, .panel li {
+      color: var(--muted);
+      line-height: 1.26;
+      font-size: 0.84rem;
+      margin: 0;
+    }
+
+    .group {
+      background: var(--panel);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 14px;
+      padding: 10px;
+      margin: 8px 0;
+    }
+
+    .group h2 {
+      margin: 0 0 8px;
+      font-size: 0.94rem;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 6px;
+      align-items: center;
+      margin: 7px 0 4px;
+    }
+
+    .row label {
+      font-size: 0.82rem;
+      line-height: 1.2;
+    }
+
+    .value {
+      font-variant-numeric: tabular-nums;
+      color: var(--accent);
+      min-width: 62px;
+      text-align: right;
+      font-size: 0.8rem;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      margin: 1px 0 3px;
+      height: 18px;
+    }
+
+    .buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    button, select {
+      border: none;
+      background: var(--panel2);
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 0.82rem;
+      line-height: 1.15;
+    }
+
+    button:hover, select:hover {
+      filter: brightness(1.08);
+    }
+
+    .primary { background: linear-gradient(135deg, #4178ff, #6ea0ff); color: white; }
+    .good { background: linear-gradient(135deg, #2c9b69, #61d095); color: white; }
+    .warn { background: linear-gradient(135deg, #9a6b00, #ffca6b); color: #201500; }
+    .bad { background: linear-gradient(135deg, #9b3943, #ff7f7f); color: white; }
+
+    .canvasWrap {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      min-width: 0;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .topbar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      background: rgba(7, 12, 25, 0.62);
+      backdrop-filter: blur(8px);
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(86px, 1fr));
+      gap: 8px;
+      padding: 9px 12px;
+      background: rgba(7, 12, 25, 0.42);
+      border-top: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .metric {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 12px;
+      padding: 8px;
+      min-width: 0;
+    }
+
+    .metric .k {
+      color: var(--muted);
+      font-size: 0.74rem;
+      line-height: 1.1;
+    }
+
+    .metric .v {
+      font-size: 0.98rem;
+      margin-top: 4px;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+      word-break: break-word;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      background: linear-gradient(180deg, #eef5ee 0%, #eef5ee 92%, #b5d9b5 92.2%, #5c8b5c 100%);
+    }
+
+    .legend {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      color: var(--muted);
+      font-size: 0.78rem;
+      line-height: 1.2;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+
+    .small {
+      font-size: 0.76rem;
+      color: var(--muted);
+      line-height: 1.22;
+    }
+
+    .status {
+      padding: 7px 9px;
+      border-radius: 10px;
+      font-size: 0.8rem;
+      background: rgba(255,255,255,0.06);
+      white-space: nowrap;
+    }
+
+    .twoCol {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .intro {
+      margin-bottom: 6px;
+    }
+
+    @media (max-height: 900px) {
+      .panel { padding: 10px; }
+      .group { padding: 8px; margin: 7px 0; }
+      .row { margin: 5px 0 3px; }
+      input[type="range"] { height: 16px; }
+      button, select { padding: 7px 9px; font-size: 0.78rem; }
+      .metrics { padding: 7px 10px; gap: 6px; }
+      .metric { padding: 7px; }
+      .topbar { padding: 8px 12px; }
+    }
+
+    @media (max-height: 760px) {
+      .panel h1 { font-size: 1.08rem; }
+      .panel p, .panel li, .row label, .value, .small, button, select { font-size: 0.74rem; }
+      .group h2 { font-size: 0.86rem; }
+      .metrics { grid-template-columns: repeat(3, minmax(86px, 1fr)); }
+      .metric .k { font-size: 0.68rem; }
+      .metric .v { font-size: 0.9rem; }
+    }
+
+    @media (max-width: 1180px) {
+      .wrap { grid-template-columns: 300px 1fr; }
+      .metrics { grid-template-columns: repeat(3, minmax(86px, 1fr)); }
+    }
+
+    @media (max-width: 860px) {
+      .wrap { grid-template-columns: 270px 1fr; }
+      .topbar { flex-direction: column; align-items: flex-start; }
+      .status { white-space: normal; }
+    }
+
+    @media (max-width: 700px) {
+      .wrap {
+        grid-template-columns: 1fr;
+        grid-template-rows: 42vh 58vh;
+      }
+      .panel {
+        height: 42vh;
+        border-right: none;
+        border-bottom: 1px solid rgba(255,255,255,0.08);
+      }
+      .canvasWrap {
+        height: 58vh;
+      }
+      .metrics { grid-template-columns: repeat(2, minmax(86px, 1fr)); }
+      .twoCol { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (max-width: 480px) {
+      .twoCol { grid-template-columns: 1fr; }
+      .buttons { flex-direction: column; }
+      button { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <aside class="panel">
+      <h1>Paberlennuki lennu simulatsioon</h1>
+      <p class="intro">Muuda parameetreid ja vaata kohe paremal, kuidas need mõjutavad lennuulatust, lennuaega, stabiilsust, tõstejõudu, õhutakistust ja pöörlemist.</p>
+
+      <div class="group">
+        <h2>1. Lennuki ehitus</h2>
+        <div class="row"><label>Mass (g)</label><div class="value" id="massVal"></div></div>
+        <input id="mass" type="range" min="3" max="20" step="0.1" value="8" />
+
+        <div class="row"><label>Tiiva pindala (cm²)</label><div class="value" id="areaVal"></div></div>
+        <input id="area" type="range" min="40" max="180" step="1" value="95" />
+
+        <div class="row"><label>Aspect ratio</label><div class="value" id="arVal"></div></div>
+        <input id="aspect" type="range" min="2" max="9" step="0.1" value="4.8" />
+
+        <div class="row"><label>Raskuskese ees (%)</label><div class="value" id="cgVal"></div></div>
+        <input id="cg" type="range" min="18" max="45" step="0.5" value="29" />
+
+        <div class="row"><label>Voldi kvaliteet</label><div class="value" id="smoothVal"></div></div>
+        <input id="smooth" type="range" min="0" max="100" step="1" value="78" />
+
+        <div class="row"><label>Sümmeetria</label><div class="value" id="symVal"></div></div>
+        <input id="symmetry" type="range" min="0" max="100" step="1" value="92" />
+      </div>
+
+      <div class="group">
+        <h2>2. Häälestus</h2>
+        <div class="row"><label>Ründenurk (°)</label><div class="value" id="aoaVal"></div></div>
+        <input id="aoa" type="range" min="-4" max="22" step="0.2" value="7" />
+
+        <div class="row"><label>Saba painutus (°)</label><div class="value" id="tailVal"></div></div>
+        <input id="tail" type="range" min="-8" max="8" step="0.2" value="1.5" />
+
+        <div class="row"><label>Trimmi erinevus (°)</label><div class="value" id="trimVal"></div></div>
+        <input id="trim" type="range" min="-6" max="6" step="0.2" value="0" />
+      </div>
+
+      <div class="group">
+        <h2>3. Heide ja keskkond</h2>
+        <div class="row"><label>Algkiirus (m/s)</label><div class="value" id="speedVal"></div></div>
+        <input id="speed" type="range" min="2" max="18" step="0.1" value="8.8" />
+
+        <div class="row"><label>Heitenurk (°)</label><div class="value" id="launchVal"></div></div>
+        <input id="launchAngle" type="range" min="-10" max="50" step="0.5" value="11" />
+
+        <div class="row"><label>Heite kõrgus (m)</label><div class="value" id="heightVal"></div></div>
+        <input id="height" type="range" min="0.5" max="3" step="0.1" value="1.7" />
+
+        <div class="row"><label>Tuul (m/s)</label><div class="value" id="windVal"></div></div>
+        <input id="wind" type="range" min="-5" max="5" step="0.1" value="0" />
+
+        <div class="row"><label>Turbulents</label><div class="value" id="turbVal"></div></div>
+        <input id="turbulence" type="range" min="0" max="100" step="1" value="12" />
+      </div>
+
+      <div class="group">
+        <h2>4. Eelseaded</h2>
+        <div class="twoCol">
+          <button onclick="preset('glider')">Liugur</button>
+          <button onclick="preset('dart')">Nool</button>
+          <button onclick="preset('record')">Pikk lend</button>
+          <button onclick="preset('unstable')">Ebastabiilne</button>
+        </div>
+        <div class="buttons">
+          <button class="good" onclick="launchPlane()">Lennuta</button>
+          <button class="primary" onclick="restartSim(false)">Lähtesta</button>
+          <button class="warn" onclick="toggleVectors()" id="vecBtn">Peida jõud</button>
+          <button class="bad" onclick="randomizeOne()">Juhuslik 1</button>
+        </div>
+        <p class="small">Muuda seadeid rahulikult. Lennuk hakkab liikuma alles siis, kui vajutad nuppu <b>Lennuta</b>.</p>
+      </div>
+    </aside>
+
+    <main class="canvasWrap">
+      <div class="topbar">
+        <div>
+          <div style="font-size:1rem;font-weight:700;line-height:1.15;">Lennu trajektoor ja jõud</div>
+          <div class="legend">
+            <span><span class="dot" style="background:#ffffff"></span>trajektoor</span>
+            <span><span class="dot" style="background:#6fdb8d"></span>tõstejõud</span>
+            <span><span class="dot" style="background:#ff8b8b"></span>õhutakistus</span>
+            <span><span class="dot" style="background:#ffd66f"></span>raskusjõud</span>
+          </div>
+        </div>
+        <div class="status" id="statusBox">Staatus: valmis lennuks</div>
+      </div>
+
+      <canvas id="simCanvas"></canvas>
+
+      <div class="metrics">
+        <div class="metric"><div class="k">Lennukaugus</div><div class="v" id="mRange">0 m</div></div>
+        <div class="metric"><div class="k">Lennuaeg</div><div class="v" id="mTime">0 s</div></div>
+        <div class="metric"><div class="k">Hetkekiirus</div><div class="v" id="mSpeed">0 m/s</div></div>
+        <div class="metric"><div class="k">Tõstejõud</div><div class="v" id="mLift">0 N</div></div>
+        <div class="metric"><div class="k">Õhutakistus</div><div class="v" id="mDrag">0 N</div></div>
+        <div class="metric"><div class="k">Stabiilsus</div><div class="v" id="mStability">0 / 100</div></div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+
+    const inputs = {
+      mass: $('mass'),
+      area: $('area'),
+      aspect: $('aspect'),
+      cg: $('cg'),
+      smooth: $('smooth'),
+      symmetry: $('symmetry'),
+      aoa: $('aoa'),
+      tail: $('tail'),
+      trim: $('trim'),
+      speed: $('speed'),
+      launchAngle: $('launchAngle'),
+      height: $('height'),
+      wind: $('wind'),
+      turbulence: $('turbulence')
+    };
+
+    const valueEls = {
+      mass: $('massVal'),
+      area: $('areaVal'),
+      aspect: $('arVal'),
+      cg: $('cgVal'),
+      smooth: $('smoothVal'),
+      symmetry: $('symVal'),
+      aoa: $('aoaVal'),
+      tail: $('tailVal'),
+      trim: $('trimVal'),
+      speed: $('speedVal'),
+      launchAngle: $('launchVal'),
+      height: $('heightVal'),
+      wind: $('windVal'),
+      turbulence: $('turbVal')
+    };
+
+    const canvas = $('simCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let W = 1200, H = 700;
+    let running = false;
+    let showVectors = true;
+    let plane, lastTime = null;
+    let trail = [];
+    let landed = false;
+    let maxRange = 0;
+    let flightTime = 0;
+    let lastForces = { lift: 0, drag: 0, speed: 0, stability: 0 };
+    let animationId = null;
+
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      W = rect.width;
+      H = rect.height;
+      draw();
+    }
+    window.addEventListener('resize', resize);
+
+    function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+    function rad(d) { return d * Math.PI / 180; }
+    function fmt(n, d = 2) { return Number(n).toFixed(d); }
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function mapRange(v, a1, b1, a2, b2) { return a2 + (v - a1) * (b2 - a2) / (b1 - a1); }
+
+    function getParams() {
+      return {
+        mass_g: +inputs.mass.value,
+        S_cm2: +inputs.area.value,
+        AR: +inputs.aspect.value,
+        cg: +inputs.cg.value,
+        smooth: +inputs.smooth.value,
+        symmetry: +inputs.symmetry.value,
+        aoa: +inputs.aoa.value,
+        tail: +inputs.tail.value,
+        trim: +inputs.trim.value,
+        v0: +inputs.speed.value,
+        launchAngle: +inputs.launchAngle.value,
+        h0: +inputs.height.value,
+        wind: +inputs.wind.value,
+        turb: +inputs.turbulence.value
+      };
+    }
+
+    function updateReadouts() {
+      const p = getParams();
+      valueEls.mass.textContent = `${fmt(p.mass_g,1)} g`;
+      valueEls.area.textContent = `${fmt(p.S_cm2,0)} cm²`;
+      valueEls.aspect.textContent = fmt(p.AR,1);
+      valueEls.cg.textContent = `${fmt(p.cg,1)} %`;
+      valueEls.smooth.textContent = `${fmt(p.smooth,0)} / 100`;
+      valueEls.symmetry.textContent = `${fmt(p.symmetry,0)} / 100`;
+      valueEls.aoa.textContent = `${fmt(p.aoa,1)}°`;
+      valueEls.tail.textContent = `${fmt(p.tail,1)}°`;
+      valueEls.trim.textContent = `${fmt(p.trim,1)}°`;
+      valueEls.speed.textContent = `${fmt(p.v0,1)} m/s`;
+      valueEls.launchAngle.textContent = `${fmt(p.launchAngle,1)}°`;
+      valueEls.height.textContent = `${fmt(p.h0,1)} m`;
+      valueEls.wind.textContent = `${fmt(p.wind,1)} m/s`;
+      valueEls.turbulence.textContent = `${fmt(p.turb,0)} / 100`;
+    }
+
+    Object.values(inputs).forEach(inp => {
+      inp.addEventListener('input', () => {
+        updateReadouts();
+        restartSim(false);
+      });
+    });
+
+    function stabilityScore(p) {
+      const cgOptPenalty = Math.abs(p.cg - 29) * 2.2;
+      const symPenalty = (100 - p.symmetry) * 0.9;
+      const smoothPenalty = (100 - p.smooth) * 0.45;
+      const aoaPenalty = Math.max(0, Math.abs(p.aoa - 7) - 3) * 3.4;
+      const tailPenalty = Math.max(0, Math.abs(p.tail - 1.5) - 2) * 4;
+      const trimPenalty = Math.abs(p.trim) * 4.5;
+      return clamp(100 - cgOptPenalty - symPenalty - smoothPenalty - aoaPenalty - tailPenalty - trimPenalty, 0, 100);
+    }
+
+    function restartSim(launchAfter = false) {
+      const p = getParams();
+      const angle = rad(p.launchAngle);
+
+      plane = {
+        x: 0,
+        y: p.h0,
+        vx: p.v0 * Math.cos(angle),
+        vy: p.v0 * Math.sin(angle),
+        pitch: angle,
+        yaw: 0,
+        roll: 0,
+        omega: 0,
+        t: 0
+      };
+
+      trail = [{ x: plane.x, y: plane.y }];
+      landed = false;
+      maxRange = 0;
+      flightTime = 0;
+      lastTime = null;
+      running = false;
+      lastForces = { lift: 0, drag: 0, speed: p.v0, stability: stabilityScore(p) };
+
+      if (animationId !== null) {
+        cancelAnimationFrame(animationId);
+        animationId = null;
+      }
+
+      updateMetrics();
+      updateStatus(p, false, false, true);
+      draw();
+
+      if (launchAfter) {
+        launchPlane();
+      }
+    }
+
+    function preset(name) {
+      const sets = {
+        glider:   { mass: 6.5, area: 135, aspect: 6.5, cg: 27.5, smooth: 84, symmetry: 96, aoa: 8.5, tail: 2, trim: 0, speed: 6.3, launchAngle: 10, height: 1.7, wind: 0, turbulence: 10 },
+        dart:     { mass: 10.5, area: 65,  aspect: 3.4, cg: 33,   smooth: 90, symmetry: 95, aoa: 4.5, tail: 0.3, trim: 0, speed: 11.8, launchAngle: 8,  height: 1.7, wind: 0, turbulence: 8 },
+        record:   { mass: 5.8, area: 150, aspect: 7.2, cg: 28.5, smooth: 88, symmetry: 98, aoa: 7.4, tail: 2.2, trim: 0, speed: 7.2, launchAngle: 12, height: 1.9, wind: 0.3, turbulence: 6 },
+        unstable: { mass: 7.2, area: 110, aspect: 4.8, cg: 22,   smooth: 58, symmetry: 70, aoa: 16,  tail: 5.5, trim: 2.8, speed: 9.3, launchAngle: 20, height: 1.7, wind: 0, turbulence: 20 }
+      };
+
+      const s = sets[name];
+      if (!s) return;
+
+      for (const [k, v] of Object.entries(s)) {
+        inputs[k].value = v;
+      }
+
+      updateReadouts();
+      restartSim(false);
+    }
+
+    function launchPlane() {
+      running = true;
+      landed = false;
+      lastTime = null;
+      startLoop();
+      $('statusBox').textContent = 'Staatus: lennus';
+    }
+
+    function toggleVectors() {
+      showVectors = !showVectors;
+      $('vecBtn').textContent = showVectors ? 'Peida jõud' : 'Näita jõude';
+      draw();
+    }
+
+    function randomizeOne() {
+      const keys = Object.keys(inputs);
+      const k = keys[Math.floor(Math.random() * keys.length)];
+      const el = inputs[k];
+      const min = +el.min;
+      const max = +el.max;
+      const step = +el.step || 1;
+      const steps = Math.round((max - min) / step);
+      const rnd = min + Math.floor(Math.random() * (steps + 1)) * step;
+
+      el.value = rnd;
+      updateReadouts();
+      restartSim(false);
+    }
+
+    function aeroCoefficients(p, relV, alphaDeg) {
+      const stall = 13 + p.smooth * 0.03 + p.AR * 0.25;
+
+      let CL = 0.18 + 0.09 * alphaDeg + p.tail * 0.015;
+      if (alphaDeg > stall) {
+        const excess = alphaDeg - stall;
+        CL -= 0.12 * excess + 0.015 * excess * excess;
+      }
+      if (alphaDeg < -4) CL -= 0.05 * Math.abs(alphaDeg + 4);
+
+      CL *= lerp(0.85, 1.08, p.smooth / 100);
+      CL = clamp(CL, -0.45, 1.55);
+
+      const CD0 = lerp(0.12, 0.035, p.smooth / 100) + (100 - p.symmetry) * 0.0012;
+      const e = lerp(0.55, 0.88, p.smooth / 100);
+      const induced = (CL * CL) / (Math.PI * Math.max(1.2, p.AR) * e);
+      const extraAoA = 0.0024 * Math.max(0, Math.abs(alphaDeg) - 5) ** 2;
+      const CD = clamp(CD0 + induced + extraAoA, 0.03, 1.8);
+
+      return { CL, CD, stallDeg: stall };
+    }
+
+    function updateStatus(p, isStalling, isDiving, ready = false) {
+      let txt = 'Staatus: ';
+      const stab = stabilityScore(p);
+
+      if (ready) txt += 'valmis lennuks';
+      else if (isStalling) txt += 'stall';
+      else if (isDiving) txt += 'sukeldumine';
+      else if (stab < 35) txt += 'väga ebastabiilne';
+      else if (stab < 60) txt += 'ebastabiilne';
+      else if (stab < 80) txt += 'üsna stabiilne';
+      else txt += 'stabiilne liug';
+
+      $('statusBox').textContent = txt;
+    }
+
+    function step(dt) {
+      if (!plane || landed) return;
+
+      const p = getParams();
+      const rho = 1.225;
+      const g = 9.81;
+      const m = p.mass_g / 1000;
+      const S = p.S_cm2 / 10000;
+
+      plane.t += dt;
+      flightTime = plane.t;
+
+      const gust =
+        (Math.sin(plane.t * 1.8) +
+         0.5 * Math.sin(plane.t * 4.9 + 1.3) +
+         0.25 * Math.sin(plane.t * 8.2 + 0.7)) * (p.turb / 100) * 0.9;
+
+      const wind = p.wind + gust;
+
+      const relVx = plane.vx - wind;
+      const relVy = plane.vy;
+      const V = Math.max(0.2, Math.hypot(relVx, relVy));
+      const flowAngle = Math.atan2(relVy, relVx);
+
+      const cgPitchBias = mapRange(p.cg, 18, 45, 4.5, -6.5);
+      const effectiveAoA = p.aoa + p.tail * 0.8 + cgPitchBias - (flowAngle - plane.pitch) * 180 / Math.PI;
+      const aero = aeroCoefficients(p, V, effectiveAoA);
+
+      const q = 0.5 * rho * V * V;
+      const lift = q * S * aero.CL;
+      const drag = q * S * aero.CD;
+      const weight = m * g;
+
+      const ux = relVx / V;
+      const uy = relVy / V;
+
+      const liftX = -uy * lift;
+      const liftY =  ux * lift;
+      const dragX = -ux * drag;
+      const dragY = -uy * drag;
+
+      const asym = (100 - p.symmetry) / 100;
+      const yawMoment = p.trim * 0.045 + asym * 0.18 * Math.sin(plane.t * 2.2);
+      const pitchRestoring = -(plane.pitch - flowAngle - rad(p.aoa * 0.35)) * (0.9 + stabFactor(p)) - plane.omega * 0.7;
+      const stallFactor = effectiveAoA > aero.stallDeg ? (effectiveAoA - aero.stallDeg) * 0.02 : 0;
+
+      plane.omega += (pitchRestoring - stallFactor + yawMoment * 0.1) * dt;
+      plane.pitch += plane.omega * dt;
+      plane.yaw += yawMoment * dt;
+
+      const ax = (liftX + dragX) / m;
+      const ay = (liftY + dragY - weight) / m;
+
+      plane.vx += ax * dt;
+      plane.vy += ay * dt;
+      plane.x += plane.vx * dt;
+      plane.y += plane.vy * dt;
+
+      maxRange = Math.max(maxRange, plane.x);
+      trail.push({ x: plane.x, y: plane.y });
+      if (trail.length > 1800) trail.shift();
+
+      const stab = stabilityScore(p);
+      const isStalling = effectiveAoA > aero.stallDeg || (aero.CL < 0.08 && plane.vy < -0.2 && p.aoa > 10);
+      const isDiving = plane.vy < -2.5 && plane.pitch < rad(-10);
+
+      updateStatus(p, isStalling, isDiving);
+      lastForces = {
+        lift,
+        drag,
+        speed: Math.hypot(plane.vx, plane.vy),
+        stability: stab,
+        weight,
+        relVx,
+        relVy
+      };
+
+      if (plane.y <= 0 && plane.t > 0.1) {
+        plane.y = 0;
+        landed = true;
+        running = false;
+      }
+    }
+
+    function stabFactor(p) {
+      return mapRange(stabilityScore(p), 0, 100, 0.1, 1.15);
+    }
+
+    function updateMetrics() {
+      $('mRange').textContent = `${fmt(maxRange,2)} m`;
+      $('mTime').textContent = `${fmt(flightTime,2)} s`;
+      $('mSpeed').textContent = `${fmt(lastForces.speed || 0,2)} m/s`;
+      $('mLift').textContent = `${fmt(lastForces.lift || 0,3)} N`;
+      $('mDrag').textContent = `${fmt(lastForces.drag || 0,3)} N`;
+      $('mStability').textContent = `${fmt(lastForces.stability || 0,0)} / 100`;
+    }
+
+    function worldToScreen(x, y) {
+      const left = 42;
+      const topPad = 28;
+      const groundY = H - 38;
+
+      const maxX = Math.max(15, maxRange + 3, plane ? plane.x + 3 : 15);
+      const maxY = Math.max(2.4, getParams().h0 + 1.1, ...trail.map(p => p.y + 0.2));
+
+      const scaleX = (W - 92) / maxX;
+      const scaleY = (groundY - topPad) / maxY;
+      const scale = Math.min(scaleX, scaleY);
+
+      return {
+        sx: left + x * scale,
+        sy: groundY - y * scale,
+        scale,
+        groundY,
+        left,
+        topPad
+      };
+    }
+
+    function drawGrid() {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+      ctx.lineWidth = 1;
+
+      const info = worldToScreen(0, 0);
+      const stepM = maxRange > 20 ? 5 : 1;
+      const maxXGrid = Math.ceil(Math.max(15, maxRange + 2));
+
+      for (let x = 0; x <= maxXGrid; x += stepM) {
+        const { sx } = worldToScreen(x, 0);
+        ctx.beginPath();
+        ctx.moveTo(sx, info.topPad);
+        ctx.lineTo(sx, info.groundY);
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.font = '11px Inter, Arial, sans-serif';
+        ctx.fillText(x + ' m', sx + 3, info.groundY + 14);
+      }
+
+      const maxYGrid = Math.ceil(Math.max(3, getParams().h0 + 1.3, ...trail.map(p => p.y + 0.2)));
+      for (let y = 0; y <= maxYGrid; y += 1) {
+        const { sy } = worldToScreen(0, y);
+        ctx.beginPath();
+        ctx.moveTo(info.left, sy);
+        ctx.lineTo(W - 24, sy);
+        ctx.stroke();
+
+        if (y < maxYGrid) {
+          ctx.fillStyle = 'rgba(0,0,0,0.45)';
+          ctx.font = '11px Inter, Arial, sans-serif';
+          ctx.fillText(y + ' m', 8, sy - 2);
+        }
+      }
+
+      ctx.fillStyle = '#5c8b5c';
+      ctx.fillRect(0, info.groundY, W, H - info.groundY);
+      ctx.restore();
+    }
+
+    function drawPlane() {
+      if (!plane) return;
+
+      const { sx, sy } = worldToScreen(plane.x, plane.y);
+      const p = getParams();
+      const wingSpan = mapRange(p.AR, 2, 9, 16, 38);
+      const bodyLen = mapRange(p.mass_g, 3, 20, 15, 26);
+
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(-plane.pitch);
+      ctx.strokeStyle = '#102030';
+      ctx.lineWidth = 1.6;
+      ctx.fillStyle = '#f4f7ff';
+
+      ctx.beginPath();
+      ctx.moveTo(bodyLen / 2, 0);
+      ctx.lineTo(-bodyLen / 2, -wingSpan * 0.22);
+      ctx.lineTo(-bodyLen * 0.15, 0);
+      ctx.lineTo(-bodyLen / 2, wingSpan * 0.22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(-bodyLen * 0.1, 0);
+      ctx.lineTo(-bodyLen * 0.55, -wingSpan / 2);
+      ctx.lineTo(0, -wingSpan * 0.1);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(-bodyLen * 0.1, 0);
+      ctx.lineTo(-bodyLen * 0.55, wingSpan / 2);
+      ctx.lineTo(0, wingSpan * 0.1);
+      ctx.stroke();
+
+      ctx.fillStyle = '#d9e4ff';
+      ctx.beginPath();
+      ctx.arc(bodyLen * (mapRange(p.cg, 18, 45, -0.18, 0.12)), 0, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+
+      if (showVectors) drawVectors(sx, sy);
+    }
+
+    function drawArrow(x, y, dx, dy, color, label) {
+      const len = Math.hypot(dx, dy);
+      if (len < 2) return;
+
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = 1.8;
+      ctx.font = '11px Inter, Arial, sans-serif';
+
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + dx, y + dy);
+      ctx.stroke();
+
+      const ang = Math.atan2(dy, dx);
+      ctx.beginPath();
+      ctx.moveTo(x + dx, y + dy);
+      ctx.lineTo(x + dx - 7 * Math.cos(ang - 0.35), y + dy - 7 * Math.sin(ang - 0.35));
+      ctx.lineTo(x + dx - 7 * Math.cos(ang + 0.35), y + dy - 7 * Math.sin(ang + 0.35));
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillText(label, x + dx + 5, y + dy + 4);
+      ctx.restore();
+    }
+
+    function drawVectors(sx, sy) {
+      const mult = 180;
+      const V = Math.max(0.2, Math.hypot(lastForces.relVx || 0, lastForces.relVy || 0));
+      const ux = (lastForces.relVx || 1) / V;
+      const uy = (lastForces.relVy || 0) / V;
+      const lx = -uy, ly = ux;
+
+      drawArrow(sx, sy,  lx * (lastForces.lift || 0) * mult, -ly * (lastForces.lift || 0) * mult, '#6fdb8d', 'L');
+      drawArrow(sx, sy, -ux * (lastForces.drag || 0) * mult,  uy * (lastForces.drag || 0) * mult, '#ff8b8b', 'D');
+      drawArrow(sx, sy,  0, (lastForces.weight || 0) * mult, '#ffd66f', 'G');
+    }
+
+    function drawTrail() {
+      if (trail.length < 2) return;
+
+      ctx.save();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+
+      trail.forEach((p, i) => {
+        const { sx, sy } = worldToScreen(p.x, p.y);
+        if (i === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      });
+
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawAnnotations() {
+      const p = getParams();
+      const boxW = 240;
+      const boxH = 110;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.52)';
+      ctx.fillRect(W - boxW - 14, 12, boxW, boxH);
+
+      ctx.fillStyle = 'white';
+      ctx.font = '12px Inter, Arial, sans-serif';
+
+      const lines = [
+        `Tiib: ${fmt(p.S_cm2,0)} cm², AR ${fmt(p.AR,1)}`,
+        `Mass: ${fmt(p.mass_g,1)} g`,
+        `Raskuskese: ${fmt(p.cg,1)} %`,
+        `AoA: ${fmt(p.aoa,1)}°, saba: ${fmt(p.tail,1)}°`,
+        `Tuul: ${fmt(p.wind,1)} m/s`,
+        landed ? `Lend lõppenud` : (running ? `Lennus` : `Valmis`)
+      ];
+
+      lines.forEach((line, i) => ctx.fillText(line, W - boxW - 2, 32 + i * 15));
+      ctx.restore();
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+      drawGrid();
+      drawTrail();
+      drawPlane();
+      drawAnnotations();
+      updateMetrics();
+    }
+
+    function startLoop() {
+      if (!running) return;
+      if (animationId !== null) cancelAnimationFrame(animationId);
+      animationId = requestAnimationFrame(loop);
+    }
+
+    function loop(ts) {
+      if (!running) {
+        animationId = null;
+        return;
+      }
+
+      if (lastTime == null) lastTime = ts;
+      let dt = (ts - lastTime) / 1000;
+      lastTime = ts;
+      dt = Math.min(dt, 0.022);
+
+      for (let i = 0; i < 2; i++) {
+        step(dt / 2);
+      }
+
+      draw();
+
+      if (running && !landed) {
+        animationId = requestAnimationFrame(loop);
+      } else {
+        animationId = null;
+        draw();
+      }
+    }
+
+    resize();
+    updateReadouts();
+    restartSim(false);
+  </script>
+</body>
+</html>
